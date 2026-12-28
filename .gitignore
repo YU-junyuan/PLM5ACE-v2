@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+results/smoke_*
+features/esm2_features.npz

@@ -1,0 +1,26 @@
+{
+  "checks": {
+    "pos_train": 433,
+    "pos_test": 108,
+    "neg_train": 496,
+    "neg_test": 124,
+    "overlap_pos_neg": 0,
+    "exact_dup_across_sets": 0,
+    "substring_leak_pos": 0,
+    "substring_leak_neg": 0,
+    "substring_leak_pos_neg_other": 89,
+    "shared_3mer_pairs_pos": 329,
+    "shared_3mer_pairs_neg": 204
+  },
+  "counts": {
+    "pos": 541,
+    "neg": 620,
+    "new_pos": 53
+  },
+  "split": {
+    "pos_train": 433,
+    "pos_test": 108,
+    "neg_train": 496,
+    "neg_test": 124
+  }
+}

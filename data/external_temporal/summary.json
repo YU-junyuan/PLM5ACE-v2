@@ -1,0 +1,10 @@
+{
+  "train_pos": 443,
+  "train_neg": 567,
+  "test_pos": 53,
+  "test_neg": 53,
+  "old_pos_removed_same_cluster_as_new": 45,
+  "train_neg_extra_cluster_removed": 0,
+  "test_pos_mean_len": 5.075,
+  "test_neg_mean_len": 5.019
+}
