@@ -168,7 +168,7 @@ def poly_mutate(p, eta=20.0, pm=None, rng=None):
     return np.clip(c, BOUNDS[:, 0], BOUNDS[:, 1])
 
 
-def search(X, y, groups, method="ga", pop_size=20, n_gen=25, epochs=100, patience=12, seed=42):
+def search(X, y, groups, method="ga", pop_size=20, n_gen=25, epochs=100, patience=12, seed=42, protocol="A"):
     rng = np.random.RandomState(seed)
     history = []
     cache = {}
@@ -202,7 +202,7 @@ def search(X, y, groups, method="ga", pop_size=20, n_gen=25, epochs=100, patienc
         history.append({"gen": g, "best_auc": max(fits), "mean_auc": float(np.mean(fits)),
                         "elapsed_min": round((time.time() - t0) / 60, 2)})
         print(f"[{method}] gen {g}/{n_gen} best AUC={max(fits):.4f} mean AUC={np.mean(fits):.4f}")
-        json.dump(history, open(os.path.join(ROOT, "results", f"{method}_history_seed{seed}.json"), "w"), indent=2)
+        json.dump(history, open(os.path.join(ROOT, "results", f"{method}_history_protocol_{protocol}_seed{seed}.json"), "w"), indent=2)
     best_ind = pop[int(np.argmax(fits))]
     return decode(best_ind), max(fits), history
 
@@ -228,12 +228,14 @@ def run(protocol="A", method="all", seed=42, smoke=False):
     m_bp = compute_metrics(yte, np.mean(bp_probs, axis=0), threshold=0.5)
 
     results = {"protocol": protocol, "BP_MLP": {k: float(v) for k, v in m_bp.items()}}
+    tag = "smoke_" if smoke else ""
+    json.dump(results, open(os.path.join(ROOT, "results", f"{tag}bp_mlp_protocol_{protocol}.json"), "w"), indent=2)
     print("BP-MLP Test:", {k: round(v, 4) for k, v in m_bp.items() if k not in ("TP", "TN", "FP", "FN")})
 
     methods = ["ga", "random"] if method == "all" else [method]
     for meth in methods:
         best_p, best_cv_auc, _ = search(Xtr, ytr, gtr, method=meth, pop_size=pop_size, n_gen=n_gen,
-                                        epochs=epochs, patience=patience, seed=seed)
+                                        epochs=epochs, patience=patience, seed=seed, protocol=protocol)
         # 用最优超参在完整训练集上按 5 个 seed 重训（内切 10% 早停），测试集报均值
         probs = []
         cv_aucs = []
