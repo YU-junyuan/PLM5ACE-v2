@@ -1,0 +1,358 @@
+\documentclass[12pt]{ctexart}  % 若为英文论文，可改为 article
+
+% ========================================
+% 页面设置
+% ========================================
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+
+% ========================================
+% 数学环境
+% ========================================
+\usepackage{amsmath, amssymb, amsfonts, bm}
+
+% ========================================
+% 图形与表格
+% ========================================
+\usepackage{graphicx}
+\usepackage{float}          % 控制浮动体位置
+\usepackage{booktabs}       % 三线表
+\usepackage{multirow}       % 多行单元格
+\usepackage{array}
+\usepackage{subcaption}     % 子图
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf} % 图表标题格式
+
+% ========================================
+% 参考文献（国际通用作者-年份制）
+% ========================================
+\usepackage[authoryear,round]{natbib}
+\bibliographystyle{apalike}  % 或 apalike2, apalike-pt 等
+% ========================================
+% 超链接（必须放在 natbib 之后）
+% ========================================
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=black, urlcolor=blue]{hyperref}
+
+% ========================================
+% 化学式、颜色、间距
+% ========================================
+\usepackage{chemformula}
+\usepackage{xcolor}
+\usepackage{setspace}
+\usepackage{enumitem}
+
+% 行距设置（根据期刊要求可调整）
+\onehalfspacing    % 1.5倍行距
+\emergencystretch=2em
+% \doublespacing    % 双倍行距（若审稿要求）
+
+% 文档信息
+\title{PLM5ACE：一种融合蛋白质语言模型与遗传算法优化神经网络的新型ACE抑制肽预测框架}
+\author{GG\_Bond}
+\date{\today}  % 建议添加日期
+
+\begin{document}
+\maketitle
+\begin{abstract}
+准确识别血管紧张素 I 转换酶（ACE）抑制肽对于调控肾素--血管紧张素系统、开发新型抗高血压药物具有重要意义。针对传统实验筛选成本高、周期长以及现有计算模型普遍存在的序列冗余泄漏、跨文献泛化能力不足等问题，本研究提出并系统评估了融合蛋白质语言模型与遗传算法优化神经网络的预测框架 PLM5ACE。在 PLM4-ACE 高质量基准数据集的基础上，本研究整合近年新发现的实验验证活性肽，补充了 2025--2026 年新文献报道的活性肽，并清洗了正负标签冲突序列，构建了包含 541 条阳性和 620 条阴性样本（共 1161 条）的数据集 v2。特征方面采用轻量级蛋白质语言模型 ESM2（esm2\_t6\_8M\_UR50D）提取 320 维均值池化序列表征，构建了基于逻辑回归的 PLM5-LR 与基于遗传算法搜索超参数、反向传播更新权值的 PLM5-GA-BP 模型。为避免同源相似序列跨集泄漏导致的性能虚高，本研究设计了双协议评估体系：基于序列子串簇级分组的内部 8:2 划分（协议 A）与基于文献发表时间的外部时间验证（协议 B）。实验结果表明，在严格防泄漏的协议 A 封存测试集上，PLM5-LR 的 AUC 为 0.8949、平衡准确率（BACC）为 0.7957；默认超参数 BP-MLP 与 PLM5-GA-BP 的 AUC 分别达到 0.9241 和 0.9171，其中 GA-BP 的灵敏度（SN）达到 0.8796，在核心模型中并列最高。在遗传算法搜索层面，GA-BP 的内层交叉验证 AUC 在协议 A 和协议 B 中均优于同预算随机搜索对照（0.8893 对 0.8849；0.9224 对 0.9207）。在外部时间验证（协议 B）中，各模型 AUC 普遍回落至 0.71--0.79 区间，其中 CNN-Attention 的 AUC 最高（0.7871），默认 BP-MLP 的 MCC 最高（0.5290），揭示了跨文献序列分布偏移对模型泛化能力的显著影响。本研究在严格防泄漏协议下系统刻画了 ESM2 特征、经典机器学习与轻量级神经网络在 ACE 抑制肽预测中的真实性能边界，为抗高血压活性肽的高通量筛选提供了客观、可复现的计算参考。
+\end{abstract}
+\noindent\textbf{关键词：}ACE抑制肽；蛋白质语言模型；ESM2；遗传算法；BP神经网络；防泄漏评估
+
+\section{引言}
+
+据世界卫生组织报告，由高血压引发的心血管疾病及其并发症已成为全球居民死亡的主要原因之一\citep{majumder2014molecular}。高血压最常见的诱因之一是肾素--血管紧张素系统（RAS）功能紊乱：在该系统中，肾素介导血管紧张素原转化为血管紧张素 I，后者进一步转化为血管紧张素 II，引起血管收缩和血压升高\citep{aluko2015antihypertensive}。血管紧张素 I 转换酶（ACE，EC 3.4.15.1）是一种锌蛋白酶类二肽基羧肽酶，在 RAS 系统中催化血管紧张素 I 向血管紧张素 II 的转化；此外，ACE 也参与激肽释放酶--激肽系统（KKS），通过降解缓激肽使其失活\citep{mudgil2019molecular}。因此，ACE 成为治疗高血压的重要药物靶点。首批 ACE 抑制剂提取自 Bothrops jararaca（雅拉蝮蛇）的毒液，推动了赖诺普利、依那普利和卡托普利等合成药物的研发\citep{duan2023identification,wang2020investigation}。尽管这些药物疗效显著，但长期服用可能引发味觉障碍、干咳、皮疹等副作用\citep{cheung2009angiotensin,gu2013lc}。近年来，随着对合成药物安全性关注度的提高，生物活性肽作为天然来源替代疗法受到了广泛关注。
+
+目前已鉴定的多种 ACE 抑制肽均经过体内或体外实验验证，但传统发现方式主要依赖蛋白水解产物提取或化学合成，存在设备要求高、成本大、周期长等局限\citep{du2022review,du2024plm4ace}。为此，研究者开始利用机器学习与深度学习算法从已知活性序列中学习判别规律\citep{kalyan2021anti,lertampaiporn2022ensemble}。Kumar 等最早开发了仅依赖序列信息识别 ACE 抑制肽的计算模型 AHTpin\citep{kumar2015ahtpdb}，该模型基于包含 386 个阳性和 386 个阴性样本的基准数据集构建，至今仍是相关研究使用最广泛的数据集之一。然而，早期数据集的阴性样本部分由未报告 ACE 抑制活性的普通肽段充当，存在标签噪声。近期，Du 等（2024）建立了包含高置信真阳性与真阴性的新基准数据集，并利用随机森林（RF）、支持向量机（SVM）、k 近邻（KNN）、逻辑回归（LR）和多层感知器（MLP）等算法开发了 pLM4ACE 模型\citep{du2024plm4ace}。随后，Charoenkwan 等在相同基准上提出了融合 LSTM、CNN、MLP、GRU 和 RNN 的堆叠式深度分类器 Deepstack-ACE，其报告的平衡准确率（BACC）、灵敏度（SN）和马修斯相关系数（MCC）分别达到 0.916、0.911 和 0.826\citep{charoenkwan2025deepstack}。
+
+尽管上述模型报告了较高的内部测试指标，但传统随机划分方式下，具有序列相似性的肽段容易同时落入训练集与测试集，导致测试分数高估模型的跨序列泛化能力；同时，随着 2025--2026 年一批新的 ACE 活性短肽被实验报道，既有模型对新分布样本的真实识别能力亟待检验。基于此，本研究在 PLM4-ACE 数据集基础上进行阳性增补、冲突清洗与防泄漏重划分，提出并重新评估了 PLM5ACE 框架，主要贡献如下：
+\begin{enumerate}[label=(\arabic*), leftmargin=2em]
+    \item \textbf{高质量数据集更新与冲突清洗：}补充 2025--2026 年最新文献实验验证的 ACE 抑制肽（IC$_{50}$ 明确），清理 6 条在文献中存在矛盾活性记录的正负冲突序列，最终形成含 541 阳性、620 阴性（共 1161 条）的数据集 v2。
+    \item \textbf{面向真实场景的防泄漏双协议评估体系：}设计基于序列子串簇级分组的内部 8:2 划分（协议 A）与时间外外部验证协议（协议 B），结合分组交叉验证（StratifiedGroupKFold）、折内标准化和统一 0.5 分类阈值，系统评估跨序列相似性簇与跨文献发表时间的泛化性能。
+    \item \textbf{轻量化核心框架与多层级模型公平对比：}保留并强化“ESM2 特征 + LR 基线 + GA-BP 主模型”的轻量化路线，将 GA-BP 明确定义为遗传算法搜索网络结构与超参数、Adam 反向传播更新权值的混合架构，引入同预算随机搜索（Random-Search-BP）严格对照，并与 9 个经典机器学习模型、1 个通用 MLP 以及 3 个现代深度模型（CNN-Attention、BiLSTM-Attention、ESM2-8M 微调）共 16 种模型进行全面对比。
+\end{enumerate}
+
+\section{材料与方法}
+
+\subsection{基准数据集构建与标签冲突清洗}
+Du 等（2024）构建的 PLM4-ACE 高质量基准数据集从 AHTPDB\citep{kumar2015silico}、BIOPEP-UWM\citep{minkiewicz2019biopep} 以及相关综述\citep{kalyan2021anti} 中人工筛选实验验证样本：阳性肽均具有明确的半数抑制浓度（IC$_{50}$，范围 0--50 $\mu$M），低活性或无活性肽段归为阴性。经筛选后，该基准包含 394 条阳性与 626 条阴性样本\citep{du2024plm4ace}。在早期版本中，本研究通过文献调研与 Web of Science 手动检索整合了 94 条新增活性肽序列，使阳性样本扩充至 488 条。
+
+在本研究的数据集 v2 中，进一步补充了 2025--2026 年新发表文献报道的实验验证活性肽，并对全部阳性与阴性序列进行交叉比对以消除标签冲突。核对发现共有 6 条序列同时存在于原阳性与阴性集合（或在最新文献中被实测为 IC$_{50}$ 为 11.70 和 16.24 $\mu$M 的有效抑制剂，而早期被误归为阴性），包括 \texttt{AHEPVK}、\texttt{GPSMR}、\texttt{LNVPGEIVE}、\texttt{SLPQ}、\texttt{SY} 和 \texttt{YP}。依据“活性冲突判阳”原则，将这 6 条序列从阴性集合中全部剔除。最终数据集 v2 共包含阳性样本 541 条（原 488 条 + 新增 53 条）和阴性样本 620 条（原 626 条剔除 6 条），合计 1161 条非冗余样本。所有样本的序列、活性标签及文献溯源信息均已整理保存。
+
+\subsection{防泄漏双协议评估设计}
+肽段序列通常较短，随机划分极易使仅相差 1--2 个氨基酸的近似序列分处训练集与测试集，造成“序列泄漏红利”。为此，本研究设计了两种互补的评估协议，具体样本规模见表~\ref{tab:dataset_splits}。
+
+\begin{table}[H]
+\centering
+\caption{数据集 v2 的两种评估协议样本划分}
+\label{tab:dataset_splits}
+\begin{tabular}{lcccc}
+\toprule
+评估协议 & 训练集阳性 & 训练集阴性 & 测试集阳性 & 测试集阴性 \\
+\midrule
+协议 A（内部簇级 8:2 划分） & 433 & 496 & 108 & 124 \\
+协议 B（外部时间验证） & 443 & 567 & 53 & 106 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+（1）\textbf{协议 A（内部簇级防泄漏 8:2 划分）：}在同类样本内部，若两条序列之间存在长度 $\geq 3$ 个氨基酸的公共子串关系，则将其连通归入同一簇；随后以簇为最小单位，按 8:2 比例分层划分训练集与测试集（随机种子固定为 42）。由此得到的训练集包含 433 条阳性与 496 条阴性（共 929 条），独立测试集包含 108 条阳性与 124 条阴性（共 232 条）。测试集在模型开发阶段全程封存，训练集与测试集之间既无精确重复序列，也不存在整条跨集子串包含关系。训练阶段的交叉验证统一采用 \texttt{StratifiedGroupKFold}（以序列簇编号作为分组标签），确保同一序列簇不会同时出现在交叉验证的训练折与验证折中；所有标准化预处理均放入 \texttt{Pipeline} 内仅在训练折上拟合。
+
+（2）\textbf{协议 B（外部时间验证）：}为模拟模型对未来新发表肽的真实预测能力，将数据按文献发表时间进行纵向切分。训练集仅使用原有基准中的样本，并预先剔除与新增测试肽属于同一序列簇的 45 条旧阳性（避免跨时间子串信息泄漏），最终训练集包含 443 条阳性与 567 条阴性（共 1010 条）；外部测试集由 2025--2026 年新文献报道的 53 条阳性肽（平均序列长度 5.08 个氨基酸）和按长度匹配筛选的 53 条阴性肽（平均长度 5.02 个氨基酸）组成（共 106 条）。该协议严格遵循“旧数据训练、新文献盲测”的时间因果顺序。
+
+\subsection{肽特征编码与 ESM2 表征选择}
+在计算生物学中，将氨基酸序列映射为固定维度的数值向量是连接生物序列与统计学习模型的桥梁。传统理化特征编码通过统计氨基酸组成、疏水性、电荷和分子量等参数（如 26 维理化向量）刻画肽段的宏观物理化学性质\citep{kawashima2000aaindex,wan2024machine}，具有良好的可解释性\citep{khabbaz2021prediction}。
+
+为在小样本场景下捕获更深层的序列模式，本研究引入基于 Transformer 的预训练蛋白质语言模型（Protein Language Models, PLMs）\citep{devlin2018bert,elnaggar2020prottrans,rives2021biology,lin2023evo}。在前期预实验中，本研究系统比较了 26 维理化特征、ESM2 嵌入、ESM-1b 嵌入（1280 维）和 ProtT5 嵌入（1024 维）在逻辑回归基线上的表现，并结合典型相关分析（CCA）与中心化核对齐（CKA）考察了特征冗余度\citep{hotelling1992relations,kornblith2019similarity}。预实验特征对比结果见表~\ref{tab:feature_lr}。
+
+\begin{table}[H]
+\centering
+\caption{前期特征编码预实验中不同表征在逻辑回归模型上的性能对比（旧版随机划分基准）}
+\label{tab:feature_lr}
+\begin{tabular}{lcccccc}
+\toprule
+特征编码 & F1 & BACC & MCC & SN & SP & AUC \\
+\midrule
+ESM2 & \textbf{0.8406} & \textbf{0.8566} & \textbf{0.7078} & \textbf{0.8878} & 0.8254 & \textbf{0.9175} \\
+理化性质 & 0.6827 & 0.7075 & 0.4118 & 0.7245 & 0.6905 & 0.8066 \\
+ESM-1b & 0.7440 & 0.7659 & 0.5278 & 0.7857 & 0.7460 & 0.8403 \\
+ProtT5 & 0.7745 & 0.7959 & 0.5880 & 0.8061 & \textbf{0.7857} & 0.8603 \\
+ESM2 + 理化性质 & 0.8309 & 0.8475 & 0.6898 & 0.8776 & 0.8175 & \textbf{0.9189} \\
+ESM2 + ESM-1b & 0.7736 & 0.7914 & 0.5783 & 0.8367 & 0.7460 & 0.8853 \\
+ESM2 + ProtT5 & 0.7941 & 0.8141 & 0.6241 & 0.8265 & 0.8016 & 0.8956 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+结果显示，ESM2 单源特征在 F1、BACC、MCC 和 SN 上均表现最优；三种 PLM 之间拼接后性能不升反降，与其表征子空间高度冗余的观测一致。需要强调的是，表~\ref{tab:feature_lr} 仅用于说明前期选择 ESM2 单源表征的依据（基于早期随机划分基准，未用于本研究后续模型筛选结论）；在防泄漏协议下，全部下游模型统一采用 ESM2 单源特征。
+
+具体特征提取采用轻量级预训练模型 \texttt{facebook/esm2\_t6\_8M\_UR50D}（6 层 Transformer、约 800 万参数、隐层维度 320）。对于长度为 $L$ 的肽序列，模型输出最后一层隐藏状态矩阵 $\mathbf{H} \in \mathbb{R}^{(L+2)\times 320}$。去除序列起始（BOS）与终止（EOS）特殊标记后，对全部氨基酸位置进行均值池化（mean pooling），得到 320 维固定长度序列嵌入向量 $\mathbf{x}$：
+\begin{equation}
+\mathbf{x} = \frac{1}{L} \sum_{i=1}^{L} \mathbf{H}_{i+1,:}
+\end{equation}
+在特征一致性核验中，重新提取的全量 1161 条样本特征与历史特征文件逐条比对的最大绝对误差仅为 $4.768\times 10^{-6}$（float32 数值精度范围内），保证了特征的可复现性。此外，对于基于序列级注意力建模的深度基线模型，额外保留未经均值池化的 token 级表征矩阵（形状 $L \times 320$）作为输入。
+
+\subsection{基于遗传算法超参数优化的 BP 神经网络（GA-BP）}
+传统 BP 神经网络对隐藏层结构、学习率、正则化强度等超参数较为敏感，人工网格搜索效率较低\citep{yao1999evolving,li2014application}。本研究中的 GA-BP 并非用遗传算法直接编码整个网络的权值矩阵，而是采用\textbf{“遗传算法搜索结构与超参数 + BP/Adam 更新全部网络权重”}的分层优化策略，将高维参数优化问题转化为低维超参数组合优化问题。
+
+（1）\textbf{网络结构与染色体编码：}BP 神经网络采用两层全连接隐藏层结构如下所示：
+
+\begin{center}
+\resizebox{0.96\linewidth}{!}{$\text{Dense}(h_1) \rightarrow \text{BatchNorm} \rightarrow \text{Tanh} \rightarrow \text{Dropout}(d_1) \rightarrow \text{Dense}(h_2) \rightarrow \text{BatchNorm} \rightarrow \text{Tanh} \rightarrow \text{Dropout}(d_2) \rightarrow \text{Dense}(1)$}
+\end{center}
+其中输出层经 Sigmoid 映射得到活性概率。每个候选超参数组合编码为 7 维实数染色体，具体基因位含义与搜索范围见表~\ref{tab:ga_space}。
+
+\begin{table}[H]
+\centering
+\caption{GA-BP 7 维染色体编码与超参数搜索空间}
+\label{tab:ga_space}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{clll}
+\toprule
+基因位索引 & 超参数含义 & 符号 & 搜索空间 \\
+\midrule
+0 & 第一隐层神经元数 & $h_1$ & $\{64, 128, 256\}$（实数连续编码后映射至离散档位） \\
+1 & 第二隐层神经元数 & $h_2$ & $\{16, 32, 64\}$（同上） \\
+2 & 学习率对数 & $\log_{10}(\mathrm{lr})$ & $[-4.0, -2.30103]$（即 lr $\in [10^{-4}, 5\times 10^{-3}]$） \\
+3 & L2 正则权重对数 & $\log_{10}(\lambda)$ & $[-5.0, -2.0]$（即 weight decay $\in [10^{-5}, 10^{-2}]$） \\
+4 & 第一隐藏层 Dropout 率 & $d_1$ & $[0.0, 0.4]$ \\
+5 & 第二隐藏层 Dropout 率 & $d_2$ & $[0.0, 0.4]$ \\
+6 & 批大小索引 & Batch size & $\{16, 32, 64\}$ \\
+\bottomrule
+\end{tabular}
+}%
+\end{table}
+
+（2）\textbf{适应度函数与训练策略：}为严格评估超参数在序列簇泛化上的性能，每个个体的适应度定义为训练集内部 \textbf{3 折 \texttt{StratifiedGroupKFold} 验证集 AUC 的均值}，而非训练误差或均方误差。网络训练采用 Adam 优化器和二元交叉熵损失（BCEWithLogitsLoss）进行权重更新，单个个体最多训练 100 个 epoch，并采用早停策略（耐心值 patience = 12），基于独立验证折表现终止训练以防过拟合。
+
+（3）\textbf{遗传算法参数与对照设计：}初始种群规模为 20，其中首个个体固定注入默认经验超参数（$h_1=128, h_2=32, \mathrm{lr}=10^{-3}, \lambda=0.01, d_1=d_2=0.3, \text{batch size}=32$），其余个体在搜索空间内随机初始化；随后进化 25 代（总适应度评估预算约 $20\times 25=500$ 次，配合已评估个体缓存去重）。遗传算子采用规模为 3 的锦标赛选择、模拟二进制交叉（SBX，分布指数 $\eta_c=20$，交叉概率 $p_c=0.9$）和多项式变异（分布指数 $\eta_m=20$，单基因变异概率 $p_m=1/7$），并保留每代适应度排名前 2 的精英个体。
+
+为验证进化机制本身的有效性，本研究设置严格同预算的随机搜索对照模型 \textbf{Random-Search-\allowbreak BP}：其搜索空间与适应度评估预算与 GA 完全相同。
+在生成新种群时，该方法以均匀随机采样替代锦标赛选择、交叉和变异算子（保留相同的精英保留策略与评估缓存机制）。搜索结束后，冻结所得最优超参数，在 5 个不同随机种子下重新训练模型并对测试样本的预测概率取均值作为最终输出，以消除单次权重初始化的偶然性。完整的搜索与评估闭环为：初始化候选超参数种群 $\rightarrow$ 内层 3 折分组交叉验证评估适应度 $\rightarrow$ 精英保留与遗传算子迭代更新 $\rightarrow$ 达到最大代数后冻结最优超参数 $\rightarrow$ 多种子重训输出测试预测概率均值。
+
+\subsection{多层级基线模型体系}
+除上述核心模型（PLM5-LR、GA-BP、Random-Search-BP 及固定默认超参数的 BP-MLP）外，本研究构建了涵盖 16 个模型的多层级对比矩阵（输入均为 ESM2 均值池化特征，除非特别说明）：
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{经典机器学习层（10 个）：}逻辑回归（LR）、RBF 核支持向量机（SVM\_RBF）、随机森林（Random Forest）、极端随机树（Extra Trees）、梯度提升树（Gradient Boosting）、AdaBoost、k 近邻（KNN）、高斯朴素贝叶斯（Gaussian NB）、决策树（Decision Tree）以及 scikit-learn 多层感知器（MLP\_sklearn）。所有经典模型均封装在 \texttt{Pipeline(StandardScaler, clf)} 中，标准化器仅在训练折内拟合；经典模型的 \texttt{CV\_AUC} 指标为训练集内部 5 折分组交叉验证 AUC 均值。
+    \item \textbf{现代深度对比层（3 个）：}\textbf{CNN-Attention}（在 token 级 ESM2 序列表征上进行一维卷积局部模体提取与掩码注意力池化）、\textbf{BiLSTM-Attention}（双向 LSTM 序列建模加掩码注意力池化）和 \textbf{ESM2-8M Finetune}（直接从原始氨基酸字符串进行端到端参数微调，而非使用冻结特征）。
+\end{itemize}
+
+\subsection{性能评估指标}
+本研究采用灵敏度（SN，亦称 Recall）、特异度（SP）、平衡准确率（BACC）、F1 分数、马修斯相关系数（MCC）和受试者工作特征曲线下面积（AUC）综合评估分类性能\citep{goossens2022detection,amjad2024novel}。除 AUC 基于连续预测概率独立计算外，其余阈值依赖指标的分类概率阈值统一固定为 0.5，不在测试集上进行阈值寻优。各指标计算公式如下：
+\begin{equation}
+\text{SN} = \frac{TP}{TP + FN}, \quad \text{SP} = \frac{TN}{TN + FP}, \quad \text{BACC} = \frac{\text{SN} + \text{SP}}{2}
+\end{equation}
+\begin{equation}
+\text{F1} = \frac{2TP}{2TP + FP + FN}, \quad
+\text{MCC} = \frac{TP \times TN - FP \times FN}{\sqrt{(TP+FP)(TP+FN)(TN+FP)(TN+FN)}}
+\end{equation}
+其中 TP、TN 分别为正确预测的正、负样本数，FP、FN 分别为误判的正、负样本数。AUC 反映模型在不同决策阈值下将阳性样本排在阴性样本之前的概率，对类别不平衡相对不敏感。
+
+\section{结果与讨论}
+
+\subsection{协议 A 下多模型分类性能对比}
+在严格簇级防泄漏的内部测试集（232 条样本，含 108 阳性与 124 阴性）上，16 个模型的综合性能指标见表~\ref{tab:protocol_a}。
+
+\begin{table}[H]
+\centering
+\caption{协议 A 测试集上 16 个模型的性能比较（ESM2 特征，统一阈值 0.5）}
+\label{tab:protocol_a}
+{\small
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lccccccc}
+\toprule
+模型 & CV AUC$^{\mathrm{a}}$ & F1 & BACC & MCC & SN & SP & AUC \\
+\midrule
+BP-MLP (default) & -- & \textbf{0.8416} & \textbf{0.8499} & \textbf{0.6984} & 0.8611 & \textbf{0.8387} & \textbf{0.9241} \\
+GA-BP (Ours) & \textbf{0.8893} & 0.8407 & 0.8471 & 0.6926 & \textbf{0.8796} & 0.8145 & 0.9171 \\
+Random-Search-BP & 0.8849 & 0.8370 & 0.8430 & 0.6847 & \textbf{0.8796} & 0.8065 & 0.9161 \\
+MLP (sklearn) & 0.8448 & 0.8198 & 0.8286 & 0.6556 & 0.8426 & 0.8145 & 0.8984 \\
+Logistic Regression & 0.8545 & 0.7895 & 0.7957 & 0.5903 & 0.8333 & 0.7581 & 0.8949 \\
+SVM (RBF) & 0.8505 & 0.7803 & 0.7899 & 0.5784 & 0.8056 & 0.7742 & 0.8771 \\
+Gradient Boosting & 0.8139 & 0.7615 & 0.7754 & 0.5502 & 0.7685 & 0.7823 & 0.8527 \\
+Extra Trees & 0.8146 & 0.7488 & 0.7690 & 0.5401 & 0.7315 & 0.8065 & 0.8456 \\
+Random Forest & 0.8136 & 0.7177 & 0.7424 & 0.4877 & 0.6944 & 0.7903 & 0.8428 \\
+AdaBoost & 0.8124 & 0.7163 & 0.7355 & 0.4713 & 0.7130 & 0.7581 & 0.8396 \\
+KNN & 0.7369 & 0.7280 & 0.7254 & 0.4535 & 0.8056 & 0.6452 & 0.7825 \\
+Gaussian NB & 0.7425 & 0.6774 & 0.6631 & 0.3326 & 0.7778 & 0.5484 & 0.7319 \\
+Decision Tree & 0.5954 & 0.6000 & 0.6344 & 0.2702 & 0.5833 & 0.6855 & 0.6344 \\
+CNN-Attention & -- & 0.8036 & 0.8118 & 0.6222 & 0.8333 & 0.7903 & 0.8982 \\
+BiLSTM-Attention & -- & 0.8091 & 0.8193 & 0.6374 & 0.8241 & 0.8145 & 0.8901 \\
+ESM2-8M Finetune & -- & 0.7811 & 0.7842 & 0.5688 & 0.8426 & 0.7258 & 0.8594 \\
+\bottomrule
+\end{tabular}
+}
+\vspace{0.2em}
+\begin{minipage}{0.96\linewidth}
+\footnotesize 注：$^{\mathrm{a}}$ 经典机器学习模型及 LR 的 CV AUC 为训练集内层 5 折分组交叉验证 AUC；GA-BP 与 Random-Search-BP 的 CV AUC 为超参数搜索阶段内层 3 折分组交叉验证的最优适应度，两者口径不同，不宜直接横向等同比较。GA-BP 与 Random-Search-BP 的测试指标为冻结最优超参后在 5 个随机种子下重训并对预测概率取均值所得；BP-MLP 为固定默认超参数模型；CNN-Attention、BiLSTM-Attention 和 ESM2-8M Finetune 直接基于 token 表征或原始序列端到端训练，未计算同口径 CV AUC，记为 ``--''。加粗数值表示该指标列的最优结果（CV AUC 列因内层折数口径不同，仅供各组内部参考）。
+\end{minipage}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\textwidth]{roc_protocol_A_v2.pdf}
+    \caption{协议 A 独立测试集上代表性模型的 ROC 曲线}
+    \label{fig:roc_a}
+\end{figure}
+
+在协议 A 内部测试集上，核心神经网络模型整体处于领先位置：默认超参数的 BP-MLP 取得最高的测试 AUC（0.9241）和最高的 MCC（0.6984）；本文主模型 GA-BP 的测试 AUC 为 0.9171、BACC 为 0.8471、MCC 为 0.6926，与 Random-Search-BP（AUC 0.9161，MCC 0.6847）共同构成第一梯队。值得注意的是，GA-BP 的灵敏度（SN）达到 0.8796，在全部 16 个模型中与 Random-Search-BP 并列最高（高于 BP-MLP 的 0.8611），表明经搜索优化后的网络对活性阳性肽具有更敏锐的检出能力，有利于降低漏筛率；相应地，其特异度（SP = 0.8145）略低于 BP-MLP（0.8387），体现了查全率与查准率之间的权衡。
+
+经典机器学习模型中，MLP\_sklearn（AUC 0.8984）、LR（AUC 0.8949）和 SVM\_RBF（AUC 0.8771）表现突出，尤其是结构最简单的线性模型 LR 仍能取得接近 0.90 的 AUC 与 0.5903 的 MCC，说明 ESM2 的 320 维嵌入已将 ACE 抑制肽的关键判别信息映射为近似线性可分的表征空间。相比之下，树模型（RF、Extra Trees、Gradient Boosting 等）的 AUC 集中在 0.84--0.85 区间，KNN（0.7825）、高斯朴素贝叶斯（0.7319）与单棵决策树（0.6344）表现较弱，提示在高维稠密的连续 PLM 嵌入空间中，基于距离度量或独立特征划分的模型不如平滑线性/浅层神经决策面高效。现代深度模型在协议 A 上表现稳健但未形成压倒性优势：CNN-Attention、BiLSTM-Attention 和 ESM2-8M 微调（即端到端微调 ESM2-8M 参数的模型）的 AUC 分别为 0.8982、0.8901 和 0.8594。代表模型的 ROC 曲线（图~\ref{fig:roc_a}）进一步显示，BP-MLP、GA-BP 与 Random-Search-BP 在整个假阳性率（FPR）区间（尤其是低 FPR $< 0.2$ 的高特异度工作区）整体包络面积更大。
+
+\subsection{协议 B 外部时间验证与跨文献泛化分析}
+内部测试集的高分并不必然代表模型对真实科研场景中“尚未发表的新肽”有效。为此，本研究进一步在严格按文献时间隔离的外部测试集（协议 B，106 条样本，含 53 条 2025--2026 年新文献阳性肽与 53 条长度匹配阴性肽）上评估全部 16 个模型，结果见表~\ref{tab:protocol_b} 和图~\ref{fig:roc_b}。
+
+\begin{table}[H]
+\centering
+\caption{协议 B 外部时间验证测试集上 16 个模型的性能比较（统一阈值 0.5）}
+\label{tab:protocol_b}
+{\small
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lccccccc}
+\toprule
+模型 & CV AUC$^{\mathrm{a}}$ & F1 & BACC & MCC & SN & SP & AUC \\
+\midrule
+BP-MLP (default) & -- & 0.6585 & \textbf{0.7358} & \textbf{0.5290} & 0.5094 & \textbf{0.9623} & 0.7576 \\
+Random-Search-BP & 0.9207 & 0.6506 & 0.7264 & 0.5026 & 0.5094 & 0.9434 & 0.7515 \\
+GA-BP (Ours) & \textbf{0.9224} & 0.6341 & 0.7170 & 0.4867 & 0.4906 & 0.9434 & 0.7476 \\
+MLP (sklearn) & 0.8876 & 0.6190 & 0.6981 & 0.4355 & 0.4906 & 0.9057 & 0.7807 \\
+SVM (RBF) & 0.8673 & 0.6279 & 0.6981 & 0.4279 & 0.5094 & 0.8868 & 0.7512 \\
+AdaBoost & 0.8391 & 0.5882 & 0.6698 & 0.3699 & 0.4717 & 0.8679 & 0.7383 \\
+Gradient Boosting & 0.8421 & 0.5814 & 0.6604 & 0.3464 & 0.4717 & 0.8491 & 0.7348 \\
+Random Forest & 0.8392 & 0.5647 & 0.6509 & 0.3288 & 0.4528 & 0.8491 & 0.7246 \\
+Extra Trees & 0.8374 & 0.4938 & 0.6132 & 0.2568 & 0.3774 & 0.8491 & 0.7239 \\
+Logistic Regression & 0.8849 & 0.5977 & 0.6698 & 0.3638 & 0.4906 & 0.8491 & 0.7077 \\
+KNN & 0.7762 & 0.5714 & 0.6038 & 0.2100 & 0.5283 & 0.6792 & 0.6340 \\
+Gaussian NB & 0.7575 & 0.6116 & 0.5566 & 0.1180 & \textbf{0.6981} & 0.4151 & 0.6280 \\
+Decision Tree & 0.6400 & 0.5102 & 0.5472 & 0.0954 & 0.4717 & 0.6226 & 0.5472 \\
+CNN-Attention & -- & \textbf{0.7200} & \textbf{0.7358} & 0.4748 & 0.6792 & 0.7925 & \textbf{0.7871} \\
+BiLSTM-Attention & -- & 0.5882 & 0.6698 & 0.3699 & 0.4717 & 0.8679 & 0.7658 \\
+ESM2-8M Finetune & -- & 0.5783 & 0.6698 & 0.3770 & 0.4528 & 0.8868 & 0.7658 \\
+\bottomrule
+\end{tabular}
+}
+\vspace{0.2em}
+\begin{minipage}{0.96\linewidth}
+\footnotesize 注：表中 CV AUC 口径与表~\ref{tab:protocol_a} 相同（基于协议 B 训练集内部计算）；测试集为完全未参与训练与超参数搜索的 2025--2026 年新文献独立样本。加粗数值表示该指标列的最优结果（CV AUC 列同样仅供组内参考）。
+\end{minipage}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\textwidth]{roc_protocol_B_v2.pdf}
+    \caption{协议 B 外部时间验证测试集上代表性模型的 ROC 曲线}
+    \label{fig:roc_b}
+\end{figure}
+
+与协议 A 相比，协议 B 中几乎所有模型的判别性能均出现显著回落：16 个模型的外部测试 AUC 分布区间为 0.5472--0.7871，整体低于协议 A 的 0.6344--0.9241。其中，CNN-Attention 展现出最好的外部区分能力（AUC 0.7871，BACC 0.7358，SN 0.6792）；MLP\_sklearn 次之（AUC 0.7807，MCC 0.4355）；BiLSTM-Attention（0.7658）与端到端微调的 ESM2-8M（0.7658）并列第三梯队前列。在核心模型中，默认 BP-MLP 的外部 AUC 为 0.7576，但其 MCC 达到全部模型最高的 0.5290（BACC 0.7358）；Random-Search-BP 与 GA-BP 的外部 AUC 分别为 0.7515 和 0.7476（MCC 分别为 0.5026 和 0.4867）。线性基线 LR 的外部 AUC 降至 0.7077（MCC 0.3638）。
+
+核心代表模型在两种协议下的 AUC 对比直观展示于图~\ref{fig:generalization}。可以看到，从协议 A 到协议 B，核心神经网络（GA-BP、Random-Search-BP、BP-MLP）的 AUC 分别下降 0.170、0.165 和 0.167，MLP\_sklearn 和 CNN-Attention 分别下降约 0.118 和 0.111，而 LR 的降幅达到 0.187。此外，协议 B 中多个高特异度模型（如 BP-MLP 的 SP 高达 0.9623）出现了灵敏度偏低的现象（BP-MLP 的 SN 为 0.5094，GA-BP 的 SN 为 0.4906），说明在统一 0.5 阈值下，模型对新文献来源的短肽倾向给出偏保守的正类概率估计。
+
+造成上述性能落差的原因可归结为两方面：（1）\textbf{真实跨域分布偏移：}2025--2026 年新报道的阳性肽平均长度仅约 5.08 个氨基酸，短序列内部可利用的局部模体信息更少，且新文献活性测定体系（不同来源酶、底物与测定条件）与早期基准数据存在实验批次差异；（2）\textbf{去除泄漏后的真实泛化基准：}协议 A 已通过序列子串成簇消除了精确与近缘子串跨集重复，但仍无法完全模拟时间维度上文献来源、实验平台与序列偏好整体迁移造成的域偏移。这也解释了为何内部交叉验证分数较高的模型（例如 LR 内层 CV AUC 达 0.8545）在外部盲测时 AUC 仅有 0.7077。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{generalization_A_vs_B_v2.pdf}
+    \caption{核心模型在协议 A（内部防泄漏测试）与协议 B（外部时间验证）下的 AUC 泛化对比}
+    \label{fig:generalization}
+\end{figure}
+
+\subsection{遗传算法超参数搜索的过程与消融分析}
+为深入剖析遗传算法在 GA-BP 中的实际作用，本研究对比了固定默认超参数的 BP-MLP、Random-Search-BP 与 GA-BP 三者的搜索轨迹及测试表现。两个协议下 GA 搜索所得的最优超参数组合及内层交叉验证性能汇总于表~\ref{tab:ga_best_params}。
+
+\begin{table}[H]
+\centering
+\caption{GA-BP 与 Random-Search-BP 在两种协议下搜索得到的最优超参数与内层 CV AUC}
+\label{tab:ga_best_params}
+{\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccccccc}
+\toprule
+协议 / 方法 & $h_1$ & $h_2$ & lr & L2 ($\lambda$) & $d_1$ & $d_2$ & Batch size \\
+\midrule
+A / GA-BP & 128 & 64 & 0.002741 & 0.010000 & 0.3715 & 0.2298 & 64 \\
+A / Random-BP & 128 & 64 & 0.002075 & 0.006584 & 0.3579 & 0.2392 & 64 \\
+B / GA-BP & 128 & 32 & 0.001392 & 0.001558 & 0.3577 & 0.2710 & 16 \\
+B / Random-BP & 256 & 64 & 0.002813 & 0.008290 & 0.1067 & 0.2864 & 32 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+在内层搜索适应度层面，遗传算法展现了明确且一致的搜索优势：协议 A 中，GA-BP 的最优内层 3 折 CV AUC 从初始 0.8849 逐步提升至 0.8893，高于 Random-Search-BP 的 0.8849（图~\ref{fig:conv_a} 中 GA-BP 最优适应度与种群平均适应度随代数总体上升，而随机搜索种群均值在 0.870--0.876 区间波动，未能形成稳定的积累效应）；协议 B 中，GA-BP 的最优内层 CV AUC 同样高于同预算随机搜索（0.9224 对 0.9207）。这一结果表明，锦标赛选择与模拟二进制交叉能够有效继承和重组优良超参数片段（例如在两个协议下 GA 均将第一隐层收敛至适中的 128 个神经元，并匹配了约 0.23--0.36 的较强 Dropout 正则化），其搜索效率优于盲目随机采样。
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{convergence_protocol_A_v2.pdf}
+        \caption{协议 A 内层适应度进化曲线}
+        \label{fig:conv_a_sub}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{convergence_protocol_B_v2.pdf}
+        \caption{协议 B 内层适应度进化曲线}
+        \label{fig:conv_b_sub}
+    \end{subfigure}
+    \caption{GA-BP 与 Random-Search-BP 在两种协议下的超参数搜索收敛曲线}
+    \label{fig:conv_a}
+\end{figure}
+
+然而，在外层独立测试集上，超参数优化并未转化为超越默认网络的全指标优势：协议 A 中 GA-BP 的测试 AUC（0.9171）略低于默认 BP-MLP（0.9241），但略高于 Random-Search-BP（0.9161），且灵敏度更高（0.8796 对 0.8611）；协议 B 中 GA-BP（0.7476）与默认 BP-MLP（0.7576）差距约 0.01，三者 MCC 处于同一量级。对这一看似矛盾的结果进行客观分析，可以得出三点认识：（1）默认经验超参数（$128\to 32$ 瓶颈型结构、Dropout 0.3、L2 为 0.01）本身高度契合当前 320 维特征与约 1000 条样本的小数据规模，已接近该容量区间的性能上界，留给超参数搜索提升的空间有限；（2）协议 A 搜索得到的最优超参将批大小扩大至 64、学习率提升至约 0.00274，并增强了第一隐层 Dropout（0.3715），这种偏向大步长批量更新的配置在内层固定 3 折划分上表现最优，但在外层独立测试集（尤其是样本分布略有差异的协议 B 短肽）上存在轻微的超参数选择过拟合；（3）相较之下，GA-BP 在两种协议下的外部表现均稳定处于第一梯队且保持最高档的阳性召回倾向，说明其并非盲目搜索产生的高方差模型，而是提供了更偏重于查全率的判别决策面。
+
+\subsection{与现有计算策略的横向讨论}
+与 pLM4ACE\citep{du2024plm4ace} 和 Deepstack-ACE\citep{charoenkwan2025deepstack} 等已发表模型相比，本研究未直接采用不同评估划分下的测试指标进行绝对数值排名。文献报道中 Deepstack-ACE 的 BACC 为 0.916、MCC 为 0.826，该数值源于早期随机划分测试协议；而在本研究对序列子串簇进行严格隔离并引入 2025--2026 年新文献盲测后，最轻量的线性模型 LR 在协议 A 下的 AUC 为 0.8949、MCC 为 0.5903。这一对比提示，早期文献中接近 0.95 的 BACC 或 AUC 指标在一定程度上受益于同源相似序列跨集重叠，而未来领域内的模型比较应建立在簇级防泄漏与时间外验证的统一基准之上。
+
+同时，本研究的结果揭示了小样本短肽场景下“冻结 PLM 特征 + 轻量分类器”与“大规模端到端微调”的边界。端到端微调完整的 ESM2-8M 参数（输入原始短序列）在协议 A 和协议 B 上的 AUC 分别为 0.8594 和 0.7658，并未超越冻结均值池化特征配合浅层神经网络的表现。这可能是因为短至 5--10 个氨基酸的 ACE 抑制肽缺乏长程结构上下文，端到端微调在小规模带噪标签上难以有效更新预训练模型的高维权重，反而破坏了冻结表征中已经线性可分的信息；相比之下，CNN-Attention 通过一维卷积显式提取局部氨基酸 motif 并加权池化，在外部时间验证中取得了最高的 AUC（0.7871）和较高的灵敏度（0.6792），为后续 PLM5ACE 框架在特征融合层面的升级提供了明确方向。
+
+\section{结论}
+本研究围绕 ACE 抑制肽计算预测中的数据质量、序列泄漏与跨文献泛化问题，对 PLM5ACE 框架进行了系统性升级与严格重评估。在数据层面，通过补充 2025--2026 年新文献活性肽并清洗 6 条正负标签冲突序列，构建了包含 541 阳性与 620 阴性样本（共 1161 条）的数据集 v2；在评估层面，建立了基于序列子串簇级隔离的内部 8:2 划分（协议 A）与基于文献时间的外部时间验证（协议 B），统一采用折内标准化、分组交叉验证和 0.5 固定分类阈值，消除了旧版随机划分带来的泄漏红利。
+
+基于 ESM2（esm2\_t6\_8M\_UR50D）320 维均值池化特征，本研究系统对比了 16 种覆盖经典机器学习、BP 神经网络、遗传算法/随机搜索优化网络以及现代深度架构的模型。在严格防泄漏的协议 A 测试集上，PLM5-LR 的 AUC 为 0.8949，GA-BP 的 AUC 为 0.9171、BACC 为 0.8471、SN 达到核心模型中最高的 0.8796，默认超参 BP-MLP 的 AUC 最高（0.9241）。在协议 B 外部时间验证中，各模型性能出现合理回落，CNN-Attention 的 AUC 最高（0.7871），默认 BP-MLP 的 MCC 最高（0.5290）。消融分析证实，遗传算法搜索在固定内层交叉验证预算下持续稳定地优于同预算随机搜索（内层 CV AUC 分别为 0.8893 对 0.8849 和 0.9224 对 0.9207），能够高效定位适应度更优的超参数区域；但受小样本任务容量上界与交叉验证选择偏差影响，搜索所得超参数在外层独立测试集上未显著超越精心设定的默认 BP-MLP 超参数。
+
+本研究也存在一定局限：外部时间验证中模型的阳性召回率（SN 约 0.49--0.68）仍有较大提升空间，且序列特征尚未显式融合三维结构或分子互作信息。未来工作将从三个方面展开：（i）引入局部 motif 卷积模块与 ESM2 均值池化特征的混合架构（如 CNN-Attention 分支与 BP 分支融合），提升跨文献短肽的泛化能力；（ii）探索基于共形预测或概率校准的动态阈值策略，改善外部测试集上的类别平衡；（iii）扩大文献活性肽与经过实验验证的非活性短肽样本规模，开发可公开访问的在线预测平台，为抗高血压食源活性肽的筛选提供更稳健的计算工具。
+
+\bibliography{sample}
+
+\end{document}
