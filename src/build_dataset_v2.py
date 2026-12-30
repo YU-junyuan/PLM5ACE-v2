@@ -8,7 +8,9 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
 WS = os.path.dirname(os.path.abspath(__file__))
-OUT = r'C:\Users\34191\Doubao\chats\2026-12-27\new-chat\PLM5ACE_数据集v2'
+ROOT = os.path.dirname(WS)
+DATA = os.path.join(ROOT, 'data')
+OUT = os.environ.get('PLM5ACE_OUT', DATA)
 os.makedirs(OUT, exist_ok=True)
 
 pos, neg, new_rows, conflicts = d.load_final()
@@ -16,7 +18,7 @@ oldp = set(d.read_body('正样本_pos.txt'))
 old_du = set(d.read_body('旧数据正样本数据合集.txt'))
 old_supp = set(d.read_body('正样本补充数据.txt'))
 oldneg = set(d.read_body('负样本_neg.txt'))
-pmap = json.load(open(os.path.join(WS, 'pmcid_to_pmid.json'), encoding='utf-8'))
+pmap = json.load(open(os.path.join(DATA, 'raw_sources', 'pmcid_to_pmid.json'), encoding='utf-8'))
 
 # ---------- 新增阳性元数据（53 条） ----------
 new_meta = {}
@@ -56,7 +58,7 @@ def assign_clusters(clusters, frac=0.8, seed=42):
     # repair
     def total(x): return sum(len(c) for c in x)
     guard = 0
-    while total(test) != tgt_te and guard < 10000:
+    while total(test) != tg_te and guard < 10000:
         guard += 1
         diff = tgt_te - total(test)
         if diff > 0:
@@ -180,6 +182,19 @@ for r in d.load_candidates():
 csv_path = os.path.join(OUT, 'PLM5ACE_dataset_v2_split.csv')
 with open(csv_path, 'w', newline='', encoding='utf-8-sig') as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
+
+# 同步导出 4 个建模划分 CSV（与 data/ 下已有文件同口径、同列顺序）
+pos_cols = ['sequence', 'label', 'split', 'cluster', 'source_group', 'ic50_uM', 'ic50_text', 'pmid', 'doi']
+neg_cols = ['sequence', 'label', 'split', 'cluster']
+for fname, lab, sp, cols, enc in [
+        ('pos_train.csv', 1, 'train', pos_cols, 'utf-8'),
+        ('pos_test.csv', 1, 'test', pos_cols, 'utf-8'),
+        ('neg_train.csv', 0, 'train', neg_cols, 'utf-8-sig'),
+        ('neg_test.csv', 0, 'test', neg_cols, 'utf-8-sig')]:
+    sub = sorted([r for r in rows if r['label'] == lab and r['split'] == sp], key=lambda r: r['sequence'])
+    with open(os.path.join(OUT, fname), 'w', newline='', encoding=enc) as f:
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction='ignore')
+        w.writeheader(); w.writerows(sub)
 
 def write_fasta(path, seqs, prefix):
     with open(path, 'w', encoding='utf-8') as f:
