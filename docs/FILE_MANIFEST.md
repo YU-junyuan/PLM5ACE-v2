@@ -114,7 +114,7 @@
 | `src/train_modern_baselines.py` | 9347 | `450d5054b21f1d76c8cdf82f8b66de95` | OK |
 | `数据与文件索引说明.md` | 5533 | `ed88ad9ff6af36ea92b301ec804b5897` | OK |
 
-## 二、本地存在但**有意不入库**的文件（共 88 个，均不影响复现）
+## 二、本地存在但**有意不入库**的遗留文件（共 87 个，均不影响复现）
 
 | 本地路径/分组 | 数量 | 不入库原因 |
 |---|---:|---|
@@ -124,6 +124,5 @@
 | `results/ga_history_seed42.json`、`results/random_history_seed42.json` | 2 | 与 `*_protocol_B_seed42.json` 内容重复的旧命名副本 |
 | `src/new_pos_candidates.tsv` | 1 | 与 `data/new_pos_candidates.tsv` 重复 |
 | `src/Rplots.pdf` | 1 | R 绘图时的临时默认输出（6 MB 垃圾文件） |
-| `docs/FILE_MANIFEST.md` 自身 | 1 | 本清单文件自身不列入校验表 |
 
-> 注：仓库内的 3 个目录说明 `features/README.md`、`results/origin_plots/README.md`、`results/curve_coordinates/README.md` 已同步保存到本地对应目录，因此本地目录树与仓库一致。
+> 注：本清单 `docs/FILE_MANIFEST.md` 自身不列入上表。仓库内的 3 个目录说明 `features/README.md`、`results/origin_plots/README.md`、`results/curve_coordinates/README.md` 已同步保存到本地对应目录，因此本地目录树与仓库一致。
