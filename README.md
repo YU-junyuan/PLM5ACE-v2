@@ -2,7 +2,7 @@
 
 PLM5ACE v2：融合蛋白语言模型 ESM2（`esm2_t6_8M_UR50D`）与 GA-BP 神经网络的 ACE 抑制肽预测框架，包含数据集更新、防泄漏重划分、外部时间验证、经典基线与现代深度模型对比。
 
-本仓库为项目开源仓库，包含数据集划分、完整训练代码、实验结果、正式图表与毕业论文 LaTeX 源码及 PDF 终稿。
+本仓库为项目开源仓库，包含**原始数据集与序列、预计算 ESM2 特征、完整训练代码、实验结果、作图坐标与 Origin 工程、正式图表及毕业论文 LaTeX 源码与 PDF 终稿**。全部入库文件均登记在 `docs/FILE_MANIFEST.md`（含字节数 + MD5），可逐文件核对。
 
 ## 1. 数据集 v2 概览
 
@@ -21,7 +21,7 @@ PLM5ACE v2：融合蛋白语言模型 ESM2（`esm2_t6_8M_UR50D`）与 GA-BP 神�
 - 模型：`facebook/esm2_t6_8M_UR50D`（`last_hidden_state` 维度 320）。
 - 池化：去掉 BOS / EOS 后对氨基酸位置做 mean pooling。
 - 一致性核验：全量重算后与旧 4 个 Excel 特征文件（1114 条）逐条对比，最大绝对误差 `4.768e-6`（float32 精度）。
-- 本地特征文件：`features/esm2_features.npz`（含 `X` 均值池化特征、`T` token 级表征、`M` 掩码）与 `features/esm2_features.csv`（约 30 秒可确定性复现，默认留本地，可用 `src/extract_esm2_features.py` 生成）。
+- 仓库内已提供预计算特征：`features/esm2_features.npz`（含 `X` 均值池化特征、`T` token 级表征、`M` 掩码，9,126,886 字节）与 `features/esm2_features.csv`（3,493,124 字节），二者直接对应 1161 条序列，无需重新提取即可复现实验；如需重算，可运行 `python src/extract_esm2_features.py`（约 30 秒，可确定性复现，需联网下载 HuggingFace 模型）。
 
 ## 3. 模型对比分层
 
@@ -48,10 +48,17 @@ PLM5ACE v2：融合蛋白语言模型 ESM2（`esm2_t6_8M_UR50D`）与 GA-BP 神�
 data/
   pos_train.csv, pos_test.csv    # 协议 A 阳性划分（含 IC50、PMID、DOI 溯源列）
   neg_train.csv, neg_test.csv    # 协议 A 阴性划分
+  pos_all.fasta, neg_all.fasta   # 全量阳性 / 阴性序列（FASTA）
+  pos_train/pos_test/neg_train/neg_test.fasta  # 协议 A 各划分对应序列
   PLM5ACE_dataset_v2_split.csv   # 合并版数据集划分总表
+  PLM5ACE_数据集_v2.xlsx          # 数据集 v2 原始 Excel 总表（原始数据工作簿）
   split_validation.json          # 划分一致性与防泄漏校验结果
   new_pos_candidates.tsv         # 新增阳性候选原始记录（IC50、PMID/PMCID/DOI、期刊）
-  external_temporal/             # 协议 B 划分 CSV（train/test_pos.csv、train/test_neg.csv）与 summary.json
+  external_temporal/             # 协议 B：train/test/pos/neg CSV + 对应 4 个 FASTA + summary.json
+features/
+  esm2_features.csv              # 预计算 ESM2 特征（1161 条 × 320 维，文本可读）
+  esm2_features.npz              # 同上 numpy 压缩包（直接供训练脚本读取）
+  README.md
 src/
   build_dataset_v2.py            # 构建数据集 v2 阳性增补与簇级划分
   dsv2_common.py                 # 数据集 v2 公共常量与工具函数
@@ -67,24 +74,31 @@ src/
   export_fasta.py                # 导出序列 FASTA 文件
 docs/
   MODEL_FRAMEWORK.md             # 完整模型框架与实验矩阵设计
+  TABLE_MAIN_RESULTS.md          # 主结果对比表（与 results/main_comparison_*.csv 同步）
+  FILE_MANIFEST.md               # 全仓库文件清单：字节数 + MD5（复现前核对用）
 results/
   main_comparison_protocol_A/B.csv # 主模型对比表
   baselines_protocol_A/B.csv     # 经典基线对比结果
   bp_mlp_*.json, ga_bp_*.json, modern_models_*.json, random_bp_*.json # 各模型训练指标 JSON
   ga_history_*.json, random_history_*.json # GA / 随机搜索进化收敛历史
   probs_cache_protocol_A/B.json  # 各模型测试集预测概率缓存（用于绘制 ROC / PR 曲线）
+  curve_coordinates/             # 作图坐标中间表（ROC/PR 曲线、图例、收敛历史、指标，共 12 个 CSV）
+  origin_plots/                  # OriginPro 2024 工程（.opju 及备份）与导出 PNG
   paper_figures_clean/           # 论文正式图（ROC A/B、A/B 泛化对比、GA 收敛曲线 A/B，PDF + PNG）
 paper/
   main.tex                       # 毕业论文 LaTeX 源码（ctexart）
   sample.bib                     # BibTeX 参考文献库
   PLM5ACE_v2_paper.pdf           # 论文编译终稿 PDF（与 Overleaf 最新修订版一致）
   *_v2.pdf                       # main.tex 正文 \includegraphics 引用的 5 个矢量图 PDF
+数据与文件索引说明.md             # 数据口径、文件位置、旧图避坑说明
 ```
 
 复现命令（Windows / Python，已实测环境 torch 2.8.0+cpu、transformers、scikit-learn、tensorflow 2.20）：
 
 ```bash
 python -m pip install -r requirements.txt
+# 仓库已含 data/ 与 features/ 预计算文件，可直接从训练开始；
+# 如需从零重建数据与特征，再依次执行：
 python src/build_dataset_v2.py
 python src/extract_esm2_features.py
 python src/build_external_temporal_split.py
@@ -92,6 +106,8 @@ python src/train_baselines.py --protocol both
 python src/train_modern_baselines.py --protocol A --model all
 python src/train_ga_bp.py --protocol A --method all --seed 42
 ```
+
+复现前建议先用 `docs/FILE_MANIFEST.md` 中的 MD5 与本地文件逐一核对（PowerShell：`Get-FileHash <文件> -Algorithm MD5`）。
 
 连通性测试（小预算验证代码可跑）：`python src/train_ga_bp.py --smoke`、`python src/train_modern_baselines.py --smoke`。
 
