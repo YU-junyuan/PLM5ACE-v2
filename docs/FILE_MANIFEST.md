@@ -113,7 +113,7 @@
 | `src/export_fasta.py` | 1723 | `982864293eceda49d6c23b50f8b2c213` | OK |
 | `src/extract_esm2_features.py` | 4852 | `3b982b0734f664ac291c6f50fe6ffc28` | OK |
 | `src/make_figures_and_tables.py` | 16547 | `ca2242297a2fee6668345d88437e26fb` | OK |
-| `src/make_origin_plots.py` | 18469 | `1242280b151fe8867472afd70a19663d` | OK |
+| `src/make_origin_plots.py` | 18469 | `1242280b151fe8867472afd70a196639d` | OK |
 | `src/metrics_utils.py` | 1503 | `fd12eca47ade35b2c6efc2a06e3b581c` | OK |
 | `src/train_baselines.py` | 4567 | `22b17437fd44bfbb31b60e44a26cbc0e` | OK |
 | `src/train_ga_bp.py` | 11038 | `ebd1327ed0eafe716aecaf8a68ae7eea` | OK |
@@ -129,6 +129,6 @@
 | `results/fig_*.pdf/.png` | 10 | 早期版本的 5 组图，已被 `results/paper_figures_clean/` 与 `paper/*_v2.pdf` 取代 |
 | `results/ga_history_seed42.json`、`results/random_history_seed42.json` | 2 | 与 `*_protocol_B_seed42.json` 内容重复的旧命名副本 |
 | `src/new_pos_candidates.tsv` | 1 | 与 `data/new_pos_candidates.tsv` 重复 |
-| `src/plots.pdf`、`src/Rplots.pdf` | 2 | R 绘图时的临时默认输出（垃圾文件） |
+| `src/Rplots.pdf` | 1 | R 绘图时的临时默认输出（6 MB 垃圾文件） |
 
 > 注：本清单 `docs/FILE_MANIFEST.md` 自身不列入上表。仓库内的 3 个目录说明 `features/README.md`、`results/origin_plots/README.md`、`results/curve_coordinates/README.md` 已同步保存到本地对应目录，因此本地目录树与仓库一致。
