@@ -1,0 +1,7 @@
+model,metric_val,label
+GA-BP (Ours),0.7476,GA-BP (Ours) (0.748)
+BP-MLP (default),0.7576,BP-MLP (default) (0.758)
+LR,0.7077,LR (0.708)
+MLP (sklearn),0.7807,MLP (sklearn) (0.781)
+CNN-Attention,0.7871,CNN-Attention (0.787)
+Random-BP,0.7515,Random-BP (0.752)
