@@ -54,6 +54,7 @@ data/
   PLM5ACE_数据集_v2.xlsx          # 数据集 v2 原始 Excel 总表（原始数据工作簿）
   split_validation.json          # 划分一致性与防泄漏校验结果
   new_pos_candidates.tsv         # 新增阳性候选原始记录（IC50、PMID/PMCID/DOI、期刊）
+  raw_sources/                   # 数据构建原始输入：4 个旧正/负样本序列列表、PMCID→PMID 映射
   external_temporal/             # 协议 B：train/test/pos/neg CSV + 对应 4 个 FASTA + summary.json
 features/
   esm2_features.csv              # 预计算 ESM2 特征（1161 条 × 320 维，文本可读）
@@ -76,6 +77,7 @@ docs/
   MODEL_FRAMEWORK.md             # 完整模型框架与实验矩阵设计
   TABLE_MAIN_RESULTS.md          # 主结果对比表（与 results/main_comparison_*.csv 同步）
   FILE_MANIFEST.md               # 全仓库文件清单：字节数 + MD5（复现前核对用）
+  REPRODUCIBILITY_TEST.md        # 2026-12-30/31 干净克隆全流程复现测试记录
 results/
   main_comparison_protocol_A/B.csv # 主模型对比表
   baselines_protocol_A/B.csv     # 经典基线对比结果
@@ -93,19 +95,28 @@ paper/
 数据与文件索引说明.md             # 数据口径、文件位置、旧图避坑说明
 ```
 
-复现命令（Windows / Python，已实测环境 torch 2.8.0+cpu、transformers、scikit-learn、tensorflow 2.20）：
+复现命令（Windows / Linux，已实测环境 torch 2.8.0+cpu、transformers 4.48.1、scikit-learn 1.4.0、numpy 1.26.4、pandas 2.2.3）：
 
 ```bash
 python -m pip install -r requirements.txt
-# 仓库已含 data/ 与 features/ 预计算文件，可直接从训练开始；
-# 如需从零重建数据与特征，再依次执行：
-python src/build_dataset_v2.py
-python src/extract_esm2_features.py
-python src/build_external_temporal_split.py
+
+# 仓库已含 data/ 与 features/ 预计算文件，可直接从训练开始。
+# 如需从原始输入完整重建（2026-12-31 已实测通过）：
+python src/build_dataset_v2.py                 # 从 data/raw_sources + data/new_pos_candidates.tsv 重建 v2 数据总表与 4 个划分 CSV
+python src/build_external_temporal_split.py    # 构建协议 B 时间外外部验证集
+python src/export_fasta.py                     # 导出全部 FASTA（按当前划分）
+python src/extract_esm2_features.py            # 重算 ESM2 特征（需联网下载 HuggingFace 模型）
+
+# 训练全部模型并汇总表格/图件：
 python src/train_baselines.py --protocol both
 python src/train_modern_baselines.py --protocol A --model all
+python src/train_modern_baselines.py --protocol B --model all
 python src/train_ga_bp.py --protocol A --method all --seed 42
+python src/train_ga_bp.py --protocol B --method all --seed 42
+python src/make_figures_and_tables.py          # 生成主结果 CSV、TABLE_MAIN_RESULTS.md 与 ROC/收敛/泛化图
 ```
+
+> 说明：`src/build_dataset_v2.py` 默认把重构结果写回 `data/`（可用环境变量 `PLM5ACE_OUT` 指定临时输出目录做对照验证）。`src/make_origin_plots.py` 依赖 Windows 版 OriginPro 2024 与 `originpro` 包，用于生成 `results/origin_plots/` 的 Origin 工程与导出 PNG；没有 Origin 环境时，前面步骤生成的 matplotlib 图与 CSV 已足够复现全部数值结果。完整复现验证记录见 `docs/REPRODUCIBILITY_TEST.md`。
 
 复现前建议先用 `docs/FILE_MANIFEST.md` 中的 MD5 与本地文件逐一核对（PowerShell：`Get-FileHash <文件> -Algorithm MD5`）。
 
