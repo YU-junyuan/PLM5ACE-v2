@@ -106,7 +106,7 @@
 | `results/random_bp_protocol_B.json` | 1112 | `c3a4a9e84bdfd9a943d322f49b5928e` | OK |
 | `results/random_history_protocol_A_seed42.json` | 3260 | `d9f985bca449c4f95d99d6fe0672e6e6` | OK |
 | `results/random_history_protocol_B_seed42.json` | 3290 | `3c04c0fbeaa25c650d50f53459745643` | OK |
-| `src/build_dataset_v2.py` | 25474 | `d8d58e7e8fe7f68cd61146b876bf8a1e` | OK |
+| `src/build_dataset_v2.py` | 25475 | `fb06c8762380e7db61609f6f73d89c99` | OK |
 | `src/build_external_temporal_split.py` | 4884 | `203ec1e9b9db812a68c75ac11796ca9e` | OK |
 | `src/data_loader.py` | 2209 | `e31424ad7b8c9e15fdb491ab476eb0a9` | OK |
 | `src/dsv2_common.py` | 2485 | `11383795ff4d7a71a270f9d60456c627` | OK |
@@ -129,6 +129,6 @@
 | `results/fig_*.pdf/.png` | 10 | 早期版本的 5 组图，已被 `results/paper_figures_clean/` 与 `paper/*_v2.pdf` 取代 |
 | `results/ga_history_seed42.json`、`results/random_history_seed42.json` | 2 | 与 `*_protocol_B_seed42.json` 内容重复的旧命名副本 |
 | `src/new_pos_candidates.tsv` | 1 | 与 `data/new_pos_candidates.tsv` 重复 |
-| `src/Rplots.pdf` | 1 | R 绘图时的临时默认输出（6 MB 垃圾文件） |
+| `src/plots.pdf`、`src/Rplots.pdf` | 2 | R 绘图时的临时默认输出（垃圾文件） |
 
 > 注：本清单 `docs/FILE_MANIFEST.md` 自身不列入上表。仓库内的 3 个目录说明 `features/README.md`、`results/origin_plots/README.md`、`results/curve_coordinates/README.md` 已同步保存到本地对应目录，因此本地目录树与仓库一致。
