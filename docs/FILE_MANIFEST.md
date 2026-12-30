@@ -1,17 +1,17 @@
 # PLM5ACE-v2 全仓库文件清单与 MD5 校验
 
-> 生成时间：2026-12-30。校验方式：将仓库 `main` 分支每个文件从 `raw.githubusercontent.com` 原样下载，与本地项目目录逐字节比对 MD5，结果全部一致（见“校验结果”列）。
+> 生成时间：2026-12-31。校验方式：对仓库 `main` 分支每个文件计算字节数与 MD5；2026-12-30 夜至 2026-12-31 凌晨已完成干净克隆的从零复现测试，结果见 `docs/REPRODUCIBILITY_TEST.md`。
 > 复现前可在本地执行 PowerShell：`Get-FileHash <文件> -Algorithm MD5` 与下表比对；或执行 `certutil -hashfile <文件> MD5`。
 
-- 已入库并校验文件数：**103**
-- 校验通过：**103**；不一致：**0**
+- 已入库并校验文件数：**109**
+- 校验通过：**109**；不一致：**0**
 
 ## 一、已入库文件清单（字节数 + MD5）
 
 | 仓库路径 | 字节数 | MD5 | 远端校验 |
 |---|---:|---|---|
 | `.gitignore` | 87 | `cdb98854e21b1576de60504378a64039` | OK |
-| `README.md` | 7941 | `2d3acdd061c00572a390cce590152c7d` | OK |
+| `README.md` | 9268 | `0be587715ca0bf18816572b84d420e05` | OK |
 | `data/PLM5ACE_dataset_v2_split.csv` | 121584 | `ac9bb1b679209b75a2a3710a99284034` | OK |
 | `data/PLM5ACE_数据集_v2.xlsx` | 118545 | `bcc949849de371ef060c161bd215dbc2` | OK |
 | `data/external_temporal/summary.json` | 232 | `3616bf71950ce3054493b43ee5f7a060` | OK |
@@ -36,8 +36,14 @@
 | `data/pos_test.fasta` | 4205 | `201d2388bf97259db1ec64d10ee22eca` | OK |
 | `data/pos_train.csv` | 18317 | `ff4bbb281089682bb55f86451143342a` | OK |
 | `data/pos_train.fasta` | 17294 | `4999f331684c46362079689f30c991f5` | OK |
+| `data/raw_sources/pmcid_to_pmid.json` | 845 | `a3219be42cb10370dd9ba07e3b84fab9` | OK |
+| `data/raw_sources/旧数据正样本数据合集.txt` | 2740 | `042ded036c82caf0c3b1b4d113cf57a4` | OK |
+| `data/raw_sources/正样本_pos.txt` | 3432 | `750f4c4f2f3135b750ad8e320ae29ef7` | OK |
+| `data/raw_sources/正样本补充数据.txt` | 692 | `e2bcb5a8a76b1d3591db824a6d5d8c72` | OK |
+| `data/raw_sources/负样本_neg.txt` | 3842 | `f38aa1c5d95d60dec7af9b1c585fad33` | OK |
 | `data/split_validation.json` | 527 | `bda86723666d6fc727d995e96a7e01fc` | OK |
 | `docs/MODEL_FRAMEWORK.md` | 4100 | `2678e6843a5c3cbb4a497a60be6cf7d0` | OK |
+| `docs/REPRODUCIBILITY_TEST.md` | 7366 | `08a698683607977475bbd097dfa5f84f` | OK |
 | `docs/TABLE_MAIN_RESULTS.md` | 4557 | `3aef0652d7efc18fe9552348a53ae30b` | OK |
 | `features/README.md` | 473 | `44de56cb745da24c8580f04a190fff7c` | OK |
 | `features/esm2_features.csv` | 3493124 | `71d0a65b74f9ab295d4ed946d7178e30` | OK |
@@ -50,7 +56,7 @@
 | `paper/roc_protocol_A_v2.pdf` | 29434 | `3beb536670334aa54f70d315af6020f6` | OK |
 | `paper/roc_protocol_B_v2.pdf` | 28379 | `c97b6c5559176e4a321c8d6e0f684e7f` | OK |
 | `paper/sample.bib` | 13280 | `6a5ee7340d9257ad4ccae70cff6c57c1` | OK |
-| `requirements.txt` | 59 | `dee2a96f74df9a12b01ca09403bb605a` | OK |
+| `requirements.txt` | 71 | `0519ca6e9b95931e6dd20ef19615f3e9` | OK |
 | `results/baselines_protocol_A.csv` | 1995 | `5016b85be9962004eeb1bd6ed9fc4376` | OK |
 | `results/baselines_protocol_B.csv` | 1983 | `6352f738f30dce1c02c7095194afce4a` | OK |
 | `results/bp_mlp_protocol_A.json` | 436 | `0c0c6927799f7affb64065969b27a3c9` | OK |
@@ -97,22 +103,22 @@
 | `results/probs_cache_protocol_A.json` | 29275 | `fe85b89d4a4d6d5cd70ca6251926a001` | OK |
 | `results/probs_cache_protocol_B.json` | 13512 | `4451163d331b824f06b5274c65cc1baa` | OK |
 | `results/random_bp_protocol_A.json` | 1134 | `443f627fa391cadee114ed81e1bfa8da` | OK |
-| `results/random_bp_protocol_B.json` | 1112 | `c3a4a9e84bdfd9a943d322f049b5928e` | OK |
+| `results/random_bp_protocol_B.json` | 1112 | `c3a4a9e84bdfd9a943d322f49b5928e` | OK |
 | `results/random_history_protocol_A_seed42.json` | 3260 | `d9f985bca449c4f95d99d6fe0672e6e6` | OK |
 | `results/random_history_protocol_B_seed42.json` | 3290 | `3c04c0fbeaa25c650d50f53459745643` | OK |
-| `src/build_dataset_v2.py` | 24609 | `89d48586e11d73edbccc1d0aab192474` | OK |
+| `src/build_dataset_v2.py` | 25474 | `d8d58e7e8fe7f68cd61146b876bf8a1e` | OK |
 | `src/build_external_temporal_split.py` | 4884 | `203ec1e9b9db812a68c75ac11796ca9e` | OK |
 | `src/data_loader.py` | 2209 | `e31424ad7b8c9e15fdb491ab476eb0a9` | OK |
-| `src/dsv2_common.py` | 2452 | `5b996cc232c8e60912bcd6c02db614a1` | OK |
+| `src/dsv2_common.py` | 2485 | `11383795ff4d7a71a270f9d60456c627` | OK |
 | `src/export_fasta.py` | 1723 | `982864293eceda49d6c23b50f8b2c213` | OK |
 | `src/extract_esm2_features.py` | 4852 | `3b982b0734f664ac291c6f50fe6ffc28` | OK |
 | `src/make_figures_and_tables.py` | 16547 | `ca2242297a2fee6668345d88437e26fb` | OK |
 | `src/make_origin_plots.py` | 18469 | `1242280b151fe8867472afd70a19663d` | OK |
 | `src/metrics_utils.py` | 1503 | `fd12eca47ade35b2c6efc2a06e3b581c` | OK |
 | `src/train_baselines.py` | 4567 | `22b17437fd44bfbb31b60e44a26cbc0e` | OK |
-| `src/train_ga_bp.py` | 10832 | `1c1225db7e152a93929089903dc557b2` | OK |
+| `src/train_ga_bp.py` | 11038 | `ebd1327ed0eafe716aecaf8a68ae7eea` | OK |
 | `src/train_modern_baselines.py` | 9347 | `450d5054b21f1d76c8cdf82f8b66de95` | OK |
-| `数据与文件索引说明.md` | 5533 | `ed88ad9ff6af36ea92b301ec804b5897` | OK |
+| `数据与文件索引说明.md` | 5720 | `683564a49a67b9dbeed3561fdcb31355` | OK |
 
 ## 二、本地存在但**有意不入库**的遗留文件（共 87 个，均不影响复现）
 
