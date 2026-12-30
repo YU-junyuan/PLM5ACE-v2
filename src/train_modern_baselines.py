@@ -15,6 +15,7 @@ import json
 import os
 
 import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
 from sklearn.model_selection import train_test_split
@@ -48,6 +49,7 @@ class CNNAttn(nn.Module):
         self.fc = nn.Linear(channels, 1)
 
     def forward(self, x, mask):
+        # x: [B, L, 320] -> conv -> [B, C, L]
         h = torch.relu(self.bn(self.conv(x.transpose(1, 2)))).transpose(1, 2)
         s = self.score(h).squeeze(-1)
         s = s.masked_fill(mask == 0, -1e9)
@@ -101,6 +103,7 @@ class ESMMediumFT(nn.Module):
 def train_token_model(model_cls, T, M, y, train_idx, val_idx, epochs=60, patience=10, lr=1e-3, seed=42):
     torch.manual_seed(seed); np.random.seed(seed)
     model = model_cls()
+    # 只在训练折 fit scaler（逐维特征标准化，保持序列长度维）
     Ttr = T[train_idx]
     flat = Ttr.reshape(-1, T.shape[-1])
     sc = StandardScaler().fit(flat)

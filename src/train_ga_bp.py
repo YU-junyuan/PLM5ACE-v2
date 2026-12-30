@@ -9,7 +9,7 @@ GA-BP 说明（与论文方法口径一致）：
 - 提供 --smoke 仅做代码连通性测试（极小预算），正式跑请去掉 --smoke。
 
 用法:
-    python src/train_ga_bp.py --protocol A --method all --seed 42
+    python src/train_ga_bp.py --protocol A --mode all --seed 42
 """
 import argparse
 import copy
@@ -18,6 +18,7 @@ import os
 import time
 
 import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
 from sklearn.model_selection import StratifiedGroupKFold, train_test_split
@@ -147,6 +148,7 @@ def sbx_cross(p1, p2, eta=20.0, pc=0.9, rng=None):
         if rng.rand() < 0.5:
             u = rng.rand()
             beta = (2 * u) ** (1 / (eta + 1)) if u <= 0.5 else (1 / (2 * (1 - u))) ** (1 / (eta + 1))
+            lo, hi = BOUNDS[j]
             a = 0.5 * ((1 + beta) * p1[j] + (1 - beta) * p2[j])
             b = 0.5 * ((1 - beta) * p1[j] + (1 + beta) * p2[j])
             c1[j], c2[j] = a, b
@@ -180,7 +182,7 @@ def search(X, y, groups, method="ga", pop_size=20, n_gen=25, epochs=100, patienc
     pop = []
     for _ in range(pop_size):
         pop.append(BOUNDS[:, 0] + rng.rand(len(BOUNDS)) * (BOUNDS[:, 1] - BOUNDS[:, 0]))
-    pop[0] = np.array([128, 32, np.log10(1e-3), np.log10(0.01), 0.3, 0.3, 1])
+    pop[0] = np.array([128, 32, np.log10(1e-3), np.log10(0.01), 0.3, 0.3, 1])  # 种子个体 = 旧默认超参
     fits = [eval_ind(ind) for ind in pop]
     history.append({"gen": 0, "best_auc": max(fits), "mean_auc": float(np.mean(fits))})
     t0 = time.time()
@@ -205,12 +207,18 @@ def search(X, y, groups, method="ga", pop_size=20, n_gen=25, epochs=100, patienc
     return decode(best_ind), max(fits), history
 
 
-def run(protocol="A", method="all", seed=42, smoke=False):
-    os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
+def load_protocol_data(protocol):
     from data_loader import load_xy
     tr, te, Xtr, ytr, gtr, Xte, yte = load_xy(protocol)
+    return Xtr, ytr, gtr, Xte, yte
+
+
+def run(protocol="A", method="all", seed=42, smoke=False):
+    os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
+    Xtr, ytr, gtr, Xte, yte = load_protocol_data(protocol)
     pop_size, n_gen, epochs, patience = (4, 2, 15, 4) if smoke else (20, 25, 100, 12)
 
+    # 1) BP-MLP 固定超参对照（5 个 seed 测试集）
     base_p = default_params()
     bp_probs = []
     for s in range(5):
@@ -226,7 +234,10 @@ def run(protocol="A", method="all", seed=42, smoke=False):
     for meth in methods:
         best_p, best_cv_auc, _ = search(Xtr, ytr, gtr, method=meth, pop_size=pop_size, n_gen=n_gen,
                                         epochs=epochs, patience=patience, seed=seed)
+        # 用最优超参在完整训练集上按 5 个 seed 重训（内切 10% 早停），测试集报均值
         probs = []
+        cv_aucs = []
+        from sklearn.model_selection import StratifiedKFold
         for s in range(5):
             Xa, Xv, ya, yv = train_test_split(Xtr, ytr, test_size=0.1, stratify=ytr, random_state=s)
             m, sc, auc_v = fit_model(best_p, Xa, ya, Xv, yv, epochs=epochs, patience=patience, seed=s)

@@ -6,7 +6,6 @@
 用法:
     python src/train_baselines.py --protocol A
     python src/train_baselines.py --protocol B
-    python src/train_baselines.py --protocol both
 """
 import argparse
 import os
@@ -44,6 +43,20 @@ def get_models(seed=42):
         "MLP_sklearn": MLPClassifier(hidden_layer_sizes=(128, 32), activation="tanh", alpha=0.01,
                                      max_iter=500, early_stopping=True, random_state=seed),
     }
+
+
+def load_features(csv_path):
+    df = pd.read_csv(csv_path, encoding="utf-8-sig")
+    npz_path = os.path.join(ROOT, "features", "esm2_features.npz")
+    if os.path.exists(npz_path):
+        z = np.load(npz_path, allow_pickle=True)
+        fmap = {s: x for s, x in zip(z["sequences"].tolist(), z["X"])}
+        X = np.stack([fmap[s] for s in df["sequence"]])
+    else:
+        raise FileNotFoundError("未找到 features/esm2_features.npz，请先运行 src/extract_esm2_features.py")
+    y = df["label"].to_numpy().astype(int)
+    groups = df["cluster"].astype(str).to_numpy()
+    return df, X, y, groups
 
 
 def run_protocol(protocol):
