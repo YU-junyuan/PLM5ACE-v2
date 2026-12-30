@@ -58,7 +58,7 @@ def assign_clusters(clusters, frac=0.8, seed=42):
     # repair
     def total(x): return sum(len(c) for c in x)
     guard = 0
-    while total(test) != tg_te and guard < 10000:
+    while total(test) != tgt_te and guard < 10000:
         guard += 1
         diff = tgt_te - total(test)
         if diff > 0:
