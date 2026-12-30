@@ -2,15 +2,16 @@
 """PLM5ACE 数据集 v2 公共加载与聚类工具。"""
 import csv, os, collections
 
-BASE = r'D:\项目与论文\ACE肽序列原始数据'
 WS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(WS)
+BASE = os.path.join(ROOT, 'data', 'raw_sources')
 
 def read_body(fn):
     lines = open(os.path.join(BASE, fn), encoding='utf-8-sig', errors='ignore').read().splitlines()
     return [l.strip().upper() for l in lines if l.strip() and not l.startswith('>')]
 
 def load_candidates():
-    return list(csv.DictReader(open(os.path.join(WS, 'new_pos_candidates.tsv'), encoding='utf-8'), delimiter='\t'))
+    return list(csv.DictReader(open(os.path.join(ROOT, 'data', 'new_pos_candidates.tsv'), encoding='utf-8'), delimiter='\t'))
 
 def load_final():
     """返回 (pos_list, neg_list, new_rows, conflicts)
